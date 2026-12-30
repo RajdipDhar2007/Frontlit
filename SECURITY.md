@@ -11,7 +11,11 @@ Frontlit has no internet access, so it can't tell you about updates. Check the r
 
 ## Report a vulnerability
 
-**Please don't open a public issue.** Email the maintainer, [Rajdip Dhar](https://github.com/RajdipDhar2007), at the address on their GitHub profile, and include:
+**Please don't open a public issue.** Use GitHub's private form instead: **[Report a vulnerability](https://github.com/RajdipDhar2007/Frontlit/security/advisories/new)**. You need a GitHub account, and the report stays private.
+
+No account? Email the maintainer, [Rajdip Dhar](https://github.com/RajdipDhar2007), at the address on their GitHub profile.
+
+Either way, include:
 
 - what you found and what someone could do with it
 - the steps to reproduce it
