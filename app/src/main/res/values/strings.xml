@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Frontlit</string>
+
+    <string name="look_original">Original</string>
+    <string name="look_honey">Honey</string>
+    <string name="look_daylight">Daylight</string>
+    <string name="look_rose">Rosé</string>
+    <string name="look_slide">Slide</string>
+    <string name="look_matinee">Matinee</string>
+    <string name="look_neon">Neon</string>
+    <string name="look_faded">Faded</string>
+    <string name="look_instant">Instant</string>
+    <string name="look_seventies">Seventies</string>
+    <string name="look_silver">Silver</string>
+    <string name="look_noir">Noir</string>
+    <string name="look_platinum">Platinum</string>
+
+    <string name="mode_photo">Photo</string>
+    <string name="mode_slow">Slow motion</string>
+    <string name="speed">%1$d×</string>
+    <plurals name="speed_description">
+        <item quantity="one">%1$d time slower</item>
+        <item quantity="other">%1$d times slower</item>
+    </plurals>
+
+    <string name="flash_off">Flash off</string>
+    <string name="flash_auto">Flash automatic</string>
+    <string name="flash_on">Flash on</string>
+    <string name="shape_description">Photo shape %1$s</string>
+    <string name="settings">Settings</string>
+    <string name="looks">Looks</string>
+    <string name="looks_close">Close looks</string>
+    <string name="open_gallery">Open gallery</string>
+    <string name="shutter_photo">Take photo</string>
+    <string name="shutter_series">Start photo series</string>
+    <string name="shutter_stop">Stop</string>
+    <string name="shutter_record">Record slow motion</string>
+    <string name="viewfinder">Viewfinder</string>
+    <string name="strength">Strength</string>
+    <string name="exposure">Exposure</string>
+    <string name="percent">%1$d%%</string>
+
+    <string name="plan_edit">Change timer and photo count</string>
+    <string name="plan_single_now">1 photo, right away</string>
+    <string name="plan_single_delay">1 photo after %1$d s</string>
+    <plurals name="plan_series_now">
+        <item quantity="one">%1$d photo, every %2$d s</item>
+        <item quantity="other">%1$d photos, one every %2$d s</item>
+    </plurals>
+    <plurals name="plan_series_delay">
+        <item quantity="one">%1$d photo, every %2$d s, after %3$d s</item>
+        <item quantity="other">%1$d photos, one every %2$d s, after %3$d s</item>
+    </plurals>
+    <string name="plan_title">Timer</string>
+    <string name="plan_photos">Photos</string>
+    <string name="plan_gap">Seconds between photos</string>
+    <string name="plan_delay">Seconds before the first</string>
+    <string name="plan_total_instant">Taken as soon as you press the shutter</string>
+    <string name="plan_total">Finished %1$s after you press the shutter</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_minutes_seconds">%1$d min %2$d s</string>
+    <string name="run_count">%1$d of %2$d</string>
+    <string name="done">Done</string>
+
+    <plurals name="notice_series_done">
+        <item quantity="one">%1$d photo taken</item>
+        <item quantity="other">%1$d photos taken</item>
+    </plurals>
+    <string name="notice_capture_failed">That photo did not come through. Try again.</string>
+    <string name="notice_save_failed">Could not save. Check that your phone has free space.</string>
+    <string name="notice_record_failed">Recording stopped. Try again.</string>
+    <string name="notice_clip_saved">Slow motion saved</string>
+    <string name="notice_delete_failed">Some items could not be deleted</string>
+    <string name="notice_gpu_failed">This phone’s graphics could not start the camera view</string>
+    <string name="making_clip">Making slow motion, %1$d%%</string>
+
+    <string name="setting_light">Flash colour</string>
+    <string name="light_white">White</string>
+    <string name="light_warm">Warm</string>
+    <string name="light_rose">Rose</string>
+    <string name="setting_mirror">Save as shown</string>
+    <string name="setting_mirror_detail">Photos match the viewfinder instead of being flipped</string>
+    <string name="setting_grid">Grid</string>
+    <string name="setting_grid_detail">Thirds, to help line up the frame</string>
+    <string name="setting_sounds">Sounds</string>
+    <string name="setting_sounds_detail">Countdown, shutter and recording</string>
+    <string name="setting_haptics">Vibration</string>
+    <string name="setting_haptics_detail">A light tap when you turn a dial or take a photo</string>
+    <string name="setting_volume_hint">The volume buttons also work as a shutter.</string>
+    <string name="setting_version">Frontlit %1$s</string>
+
+    <string name="permission_title">Let Frontlit use your camera</string>
+    <string name="permission_body">Only the selfie camera is used. Photos and clips are saved to your gallery, and Frontlit has no internet access, so nothing leaves your phone.</string>
+    <string name="permission_allow">Allow camera</string>
+    <string name="permission_settings">Open settings</string>
+    <string name="permission_denied_body">Camera access is turned off for Frontlit. Open settings, choose Permissions, then allow the camera.</string>
+
+    <string name="problem_no_camera">This device has no selfie camera</string>
+    <string name="problem_in_use">Another app is using the camera. Close it and Frontlit will carry on.</string>
+    <string name="problem_disabled">The camera is turned off for this device, or blocked by Do Not Disturb</string>
+    <string name="problem_failed">The camera could not start</string>
+    <string name="retry">Try again</string>
+
+    <string name="gallery">Gallery</string>
+    <string name="gallery_empty_title">Nothing here yet</string>
+    <string name="gallery_empty_body">Photos and clips you take with Frontlit show up here.</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="back">Back</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="clear_selection">Clear selection</string>
+    <string name="photo_item">Photo taken %1$s</string>
+    <string name="video_item">Slow motion clip taken %1$s</string>
+    <string name="delete_body">This removes them from your phone’s gallery too. It cannot be undone.</string>
+    <string name="position">%1$d of %2$d</string>
+    <plurals name="delete_title">
+        <item quantity="one">Delete %1$d item?</item>
+        <item quantity="other">Delete %1$d items?</item>
+    </plurals>
+</resources>
