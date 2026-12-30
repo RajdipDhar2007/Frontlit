@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rajdipdhar.frontlit.capture.ShotPlan
+import com.rajdipdhar.frontlit.face.FaceFilters
 import com.rajdipdhar.frontlit.film.FilmLooks
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -27,11 +28,15 @@ enum class Shape(val ratio: Float, val label: String) { Classic(3f / 4f, "3:4"),
 
 data class Settings(
     val plan: ShotPlan = ShotPlan(count = 1, gapSeconds = 3, delaySeconds = 0),
-    val flash: FlashMode = FlashMode.Off,
+    val flash: FlashMode = FlashMode.Auto,
     val lightTone: LightTone = LightTone.White,
     val shape: Shape = Shape.Classic,
     val lookId: String = FilmLooks.ORIGINAL_ID,
     val lookAmount: Float = 1f,
+    /** The face filter, or null for none. */
+    val filterId: String? = null,
+    /** Background blur in portrait, 0..1. */
+    val blur: Float = 0.6f,
     val slowdown: Int = 4,
     val mirror: Boolean = true,
     val grid: Boolean = false,
@@ -57,6 +62,8 @@ class SettingsStore(private val context: Context) {
                 p[SHAPE] = value.shape.name
                 p[LOOK] = value.lookId
                 p[AMOUNT] = value.lookAmount
+                p[FILTER] = value.filterId.orEmpty()
+                p[BLUR] = value.blur
                 p[SLOWDOWN] = value.slowdown
                 p[MIRROR] = value.mirror
                 p[GRID] = value.grid
@@ -77,6 +84,8 @@ class SettingsStore(private val context: Context) {
             shape = pick(p[SHAPE], d.shape),
             lookId = FilmLooks.byId(p[LOOK]).id,
             lookAmount = (p[AMOUNT] ?: d.lookAmount).coerceIn(0f, 1f),
+            filterId = FaceFilters.byId(p[FILTER])?.id,
+            blur = (p[BLUR] ?: d.blur).coerceIn(0f, 1f),
             slowdown = p[SLOWDOWN] ?: d.slowdown,
             mirror = p[MIRROR] ?: d.mirror,
             grid = p[GRID] ?: d.grid,
@@ -89,6 +98,7 @@ class SettingsStore(private val context: Context) {
         enumValues<T>().firstOrNull { it.name == name } ?: default
 
     private companion object {
+        val BLUR = floatPreferencesKey("blur")
         val COUNT = intPreferencesKey("count")
         val GAP = intPreferencesKey("gap")
         val DELAY = intPreferencesKey("delay")
@@ -97,6 +107,7 @@ class SettingsStore(private val context: Context) {
         val SHAPE = stringPreferencesKey("shape")
         val LOOK = stringPreferencesKey("look")
         val AMOUNT = floatPreferencesKey("amount")
+        val FILTER = stringPreferencesKey("filter")
         val SLOWDOWN = intPreferencesKey("slowdown")
         val MIRROR = booleanPreferencesKey("mirror")
         val GRID = booleanPreferencesKey("grid")

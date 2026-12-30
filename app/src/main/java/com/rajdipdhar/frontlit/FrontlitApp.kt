@@ -23,7 +23,7 @@ class FrontlitApp : Application(), SingletonImageLoader.Factory {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val library by lazy { MediaLibrary(this) }
     val settings by lazy { SettingsStore(this) }
-    val photoSaver by lazy { PhotoSaver(this, PhotoDeveloper(), library) }
+    val photoSaver by lazy { PhotoSaver(this, PhotoDeveloper(this), library) }
     val clips by lazy { ClipFinisher(this, library) }
 
     override fun onCreate() {

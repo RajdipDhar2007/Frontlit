@@ -16,7 +16,26 @@
     <string name="look_noir">Noir</string>
     <string name="look_platinum">Platinum</string>
 
+    <string name="face_none">None</string>
+    <string name="face_puppy">Puppy</string>
+    <string name="face_kitten">Kitten</string>
+    <string name="face_bunny">Bunny</string>
+    <string name="face_blooms">Blooms</string>
+    <string name="face_flutter">Flutter</string>
+    <string name="face_sweet">Sweet</string>
+    <string name="face_aviator">Aviator</string>
+    <string name="face_angel">Angel</string>
+    <string name="face_devil">Devil</string>
+    <string name="face_royal">Royal</string>
+    <string name="face_smitten">Smitten</string>
+    <string name="face_freckles">Freckles</string>
+    <string name="face_glam">Glam</string>
+    <string name="face_doll">Doll</string>
+    <string name="face_soft">Soft</string>
+    <string name="face_grin">Big grin</string>
+
     <string name="mode_photo">Photo</string>
+    <string name="mode_portrait">Portrait</string>
     <string name="mode_slow">Slow motion</string>
     <string name="speed">%1$d×</string>
     <plurals name="speed_description">
@@ -29,7 +48,11 @@
     <string name="flash_on">Flash on</string>
     <string name="shape_description">Photo shape %1$s</string>
     <string name="settings">Settings</string>
-    <string name="looks">Looks</string>
+    <string name="looks">Looks and face filters</string>
+    <string name="face_missing">Bring your face into view</string>
+    <string name="hold_still">Hold still</string>
+    <string name="tray_film">Film looks</string>
+    <string name="tray_faces">Face filters</string>
     <string name="looks_close">Close looks</string>
     <string name="open_gallery">Open gallery</string>
     <string name="shutter_photo">Take photo</string>
@@ -37,6 +60,7 @@
     <string name="shutter_stop">Stop</string>
     <string name="shutter_record">Record slow motion</string>
     <string name="viewfinder">Viewfinder</string>
+    <string name="blur">Background blur</string>
     <string name="strength">Strength</string>
     <string name="exposure">Exposure</string>
     <string name="percent">%1$d%%</string>

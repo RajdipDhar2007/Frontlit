@@ -67,7 +67,7 @@ class GpuTest {
     }
 
     @Test fun photosAreTurnedMirroredAndCroppedCorrectly() = runBlocking {
-        val developer = PhotoDeveloper()
+        val developer = PhotoDeveloper(InstrumentationRegistry.getInstrumentation().targetContext)
         val source = jpeg(corners(800, 600))
         val plain = Development(FilmLooks.original)
         // Corners read top left, top right, bottom left, bottom right.
@@ -92,7 +92,7 @@ class GpuTest {
             source.setPixels(row, 0, w, 0, y, w, 1)
         }
         val bytes = jpeg(source)
-        val developer = PhotoDeveloper()
+        val developer = PhotoDeveloper(InstrumentationRegistry.getInstrumentation().targetContext)
         val out = developer.develop(bytes, PhotoRecipe(0, false, 0.75f, Development(FilmLooks.original)))
         assertEquals(w to h, out.width to out.height)
         for (y in 5 until h step 97) for (x in 5 until w step 89) {
@@ -110,7 +110,7 @@ class GpuTest {
     }
 
     @Test fun everyLookDevelopsWithoutError() = runBlocking {
-        val developer = PhotoDeveloper()
+        val developer = PhotoDeveloper(InstrumentationRegistry.getInstrumentation().targetContext)
         val source = jpeg(corners(640, 480))
         for (look in FilmLooks.all) for (amount in listOf(0f, 0.5f, 1f)) {
             val out = developer.develop(source, PhotoRecipe(270, true, 0.75f, Development(look, amount), seed = 7))
@@ -262,7 +262,7 @@ class GpuTest {
 
     @Test fun grainIsVisibleButDoesNotShiftBrightness() = runBlocking {
         val grey = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(120, 120, 120)) }
-        val developer = PhotoDeveloper()
+        val developer = PhotoDeveloper(InstrumentationRegistry.getInstrumentation().targetContext)
         val out = developer.develop(jpeg(grey), PhotoRecipe(0, false, 0.75f, Development(FilmLook("g", 0, grain = 0.7f))))
         val values = (0 until 40_000).map { Color.green(out.getPixel(it % 1200, 100 + it / 1200)) }
         val mean = values.average()
@@ -271,5 +271,134 @@ class GpuTest {
         assertEquals(120.0, mean, 2.0)
         assertTrue("$spread", spread in 3.0..14.0)
         developer.release()
+    }
+
+    /** A plain shape under heavy speckle, like a selfie in a dark room. */
+    @Test fun noiseIsCleanedUpButEdgesAndCleanPhotosAreNot() = runBlocking {
+        val w = 1800
+        val h = 2400
+        val random = java.util.Random(4)
+        fun picture(noise: Float) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+            val row = IntArray(w)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    fun part(v: Int) = (v + random.nextGaussian().toFloat() * noise).toInt().coerceIn(0, 255)
+                    row[x] = if (x < w / 2) Color.rgb(part(60), part(50), part(45)) else Color.rgb(part(190), part(150), part(130))
+                }
+                b.setPixels(row, 0, w, 0, y, w, 1)
+            }
+        }
+        fun spread(b: Bitmap, x0: Int, y0: Int): Double {
+            val v = (0 until 3600).map { Color.green(b.getPixel(x0 + it % 60, y0 + it / 60)).toDouble() }
+            val mean = v.average()
+            return kotlin.math.sqrt(v.sumOf { (it - mean) * (it - mean) } / v.size)
+        }
+        fun jpeg(b: Bitmap) = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 100, it) }.toByteArray()
+        val developer = PhotoDeveloper(InstrumentationRegistry.getInstrumentation().targetContext)
+        val recipe = PhotoRecipe(0, false, 0.75f, Development(FilmLooks.original))
+        val noisy = picture(20f)
+        val out = developer.develop(jpeg(noisy), recipe)
+        assertTrue(spread(noisy, 300, 300) > 15)
+        // Also where tiles meet.
+        for ((x, y) in listOf(300 to 300, 1400 to 2000, 1280 to 1290)) assertTrue("${spread(out, x, y)}", spread(out, x, y) < 6)
+        val edge = (0 until 200).map { Color.green(out.getPixel(w / 2 + 5, 700 + it)) - Color.green(out.getPixel(w / 2 - 6, 700 + it)) }.average()
+        assertTrue("edge $edge", edge > 80)
+        val clean = picture(0.8f)
+        val same = developer.develop(jpeg(clean), recipe)
+        assertTrue(kotlin.math.abs(spread(same, 300, 300) - spread(clean, 300, 300)) < 0.4)
+        developer.release()
+    }
+
+    /** Five shaky, noisy photos of one portrait, with something moving through them. */
+    @Test fun mergingABurstBeatsCleaningOnePhoto() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val truth = instrumentation.context.assets.open("portrait.jpg").use(android.graphics.BitmapFactory::decodeStream)
+        val w = truth.width
+        val h = truth.height
+        val random = java.util.Random(8)
+        fun shot(i: Int): ByteArray {
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(b)
+            val shake = android.graphics.Matrix().apply {
+                postRotate(i * 0.35f, w / 2f, h / 2f)
+                postTranslate(i * 9.3f, i * -6.4f)
+            }
+            // Exposure creeps too.
+            val dimmer = 1f - i * 0.03f
+            canvas.drawBitmap(truth, shake, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+            // Top right corner, away from the face.
+            canvas.drawCircle(w * 0.86f, h * (0.12f + i * 0.05f), w * 0.03f, android.graphics.Paint().apply { color = Color.WHITE })
+            val row = IntArray(w * h)
+            b.getPixels(row, 0, w, 0, 0, w, h)
+            for (k in row.indices) {
+                fun part(shift: Int) = ((row[k] shr shift and 255) * dimmer + random.nextGaussian().toFloat() * 18f).toInt().coerceIn(0, 255) shl shift
+                row[k] = -0x1000000 or part(16) or part(8) or part(0)
+            }
+            b.setPixels(row, 0, w, 0, 0, w, h)
+            return java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 97, it) }.toByteArray()
+        }
+        fun error(a: Bitmap, left: Float, top: Float, right: Float, bottom: Float, reference: Bitmap): Double {
+            var sum = 0.0
+            var n = 0
+            for (y in (h * top).toInt() until (h * bottom).toInt() step 2) for (x in (w * left).toInt() until (w * right).toInt() step 2) {
+                val d = Color.green(a.getPixel(x, y)) - Color.green(reference.getPixel(x, y))
+                sum += d * d
+                n++
+            }
+            return kotlin.math.sqrt(sum / n)
+        }
+        val shots = (0 until 5).map(::shot)
+        val developer = PhotoDeveloper(instrumentation.targetContext)
+        val recipe = PhotoRecipe(0, false, w / h.toFloat(), Development(FilmLooks.original))
+        val alone = developer.develop(shots[0], recipe)
+        // The first is made the sharpest, so that the result can be compared with the picture as it was.
+        val startedAt = System.nanoTime()
+        val merged = developer.develop(shots, recipe)
+        val one = error(alone, 0.25f, 0.2f, 0.7f, 0.7f, truth)
+        val five = error(merged, 0.25f, 0.2f, 0.7f, 0.7f, truth)
+        println("MERGE one=$one five=$five ms=${(System.nanoTime() - startedAt) / 1_000_000}")
+        java.io.File(instrumentation.targetContext.externalCacheDir, "merge").apply { mkdirs() }.let { folder ->
+            for ((name, picture) in listOf("alone" to alone, "merged" to merged)) {
+                java.io.File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            java.io.File(folder, "shot.jpg").writeBytes(shots[0])
+        }
+        // How much of the painting's fine detail is left, from 0 to 1.
+        fun detail(of: Bitmap): Double {
+            fun fine(b: Bitmap): List<Double> = (0 until 20_000).map { i ->
+                val x = (w * 0.3f).toInt() + (i % 200) * 2
+                val y = (h * 0.25f).toInt() + (i / 200) * 5
+                var around = 0.0
+                for (dy in -3..3) for (dx in -3..3) around += Color.green(b.getPixel(x + dx, y + dy))
+                Color.green(b.getPixel(x, y)) - around / 49
+            }
+            val a = fine(of)
+            val b = fine(truth)
+            return a.zip(b).sumOf { (p, q) -> p * q } / b.sumOf { it * it }
+        }
+        println("DETAIL one=${detail(alone)} five=${detail(merged)}")
+        // Lining the photos up perfectly would give 0.86 of the error, so there is little more to gain.
+        assertTrue("one $one, five $five", five < one * 0.92)
+        assertTrue("detail ${detail(alone)}, ${detail(merged)}", detail(merged) > detail(alone) * 1.3)
+        // The moving ball must not leave copies of itself.
+        val trail = Color.green(merged.getPixel((w * 0.86f).toInt(), (h * 0.32f).toInt()))
+        assertTrue("trail $trail", trail < 110)
+        developer.release()
+    }
+
+    @Test fun addedExposureKeepsBlackAndWhite() = runBlocking {
+        val strip = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 400) for (x in 0 until 300) strip.setPixel(x, y, listOf(Color.BLACK, Color.rgb(110, 110, 110), Color.WHITE)[x / 100])
+        val jpeg = java.io.ByteArrayOutputStream().also { strip.compress(Bitmap.CompressFormat.JPEG, 100, it) }.toByteArray()
+        val developer = PhotoDeveloper(InstrumentationRegistry.getInstrumentation().targetContext)
+        suspend fun tones(stops: Float) = developer.develop(jpeg, PhotoRecipe(0, false, 0.75f, Development(FilmLooks.original, stops = stops), isFinished = true))
+            .let { b -> listOf(50, 150, 250).map { Color.green(b.getPixel(it, 200)) } }
+        val plain = tones(0f)
+        val lighter = tones(1f)
+        val darker = tones(-1f)
+        developer.release()
+        assertTrue("$plain", kotlin.math.abs(plain[1] - 110) <= 2)
+        assertTrue("$lighter $darker", lighter[1] > 130 && darker[1] < 90)
+        for (t in listOf(plain, lighter, darker)) assertTrue("$t", t[0] <= 3 && t[2] >= 252)
     }
 }

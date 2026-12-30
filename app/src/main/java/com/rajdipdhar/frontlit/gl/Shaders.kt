@@ -67,6 +67,7 @@ uniform mat4 glowCrop;
 uniform vec4 region;
 uniform float aspect;
 uniform float amount;
+uniform float gain;
 uniform float grain;
 uniform float halation;
 uniform float bloom;
@@ -99,6 +100,9 @@ float noise(vec2 p, uint layer) {
 
 void main() {
     vec3 original = texture(source, (crop * vec4(uv, 0.0, 1.0)).xy).rgb;
+    // Brightens or darkens without moving black or white.
+    vec3 linear = original * original;
+    original = sqrt(linear * gain / (1.0 + (gain - 1.0) * linear));
     vec2 place = region.xy + uv * region.zw;
     vec3 c = original;
 

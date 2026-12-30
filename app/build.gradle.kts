@@ -22,8 +22,10 @@ android {
         applicationId = "com.rajdipdhar.frontlit"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+        // Every phone and Chromebook Android 10 runs on; 32-bit PCs have no face tracker.
+        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -66,6 +68,14 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
+    packaging {
+        jniLibs {
+            // Compressed, because the face tracker would otherwise triple the download.
+            useLegacyPackaging = true
+            excludes += "**/liblitert_jni.so"
+        }
+    }
+
     dependenciesInfo {
         includeInApk = false
     }
@@ -85,12 +95,23 @@ dependencies {
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
+    implementation(libs.camera.extensions)
     implementation(libs.exifinterface)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
     implementation(libs.coroutines.android)
+    implementation(libs.mediapipe.vision) {
+        // For language models, and for fetching models from the Play Store. Neither is used here.
+        exclude(group = "com.google.ai.edge.litertlm")
+        exclude(group = "com.google.android.play")
+        exclude(group = "com.google.android.gms")
+        exclude(module = "litert-gpu")
+        // Sends usage statistics to Google. src/main/java/com/google/android/datatransport stands in for it.
+        exclude(group = "com.google.android.datatransport")
+        exclude(group = "com.google.firebase")
+    }
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

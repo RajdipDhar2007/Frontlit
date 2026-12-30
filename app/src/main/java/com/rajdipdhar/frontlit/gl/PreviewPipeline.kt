@@ -1,5 +1,6 @@
 package com.rajdipdhar.frontlit.gl
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
@@ -11,6 +12,7 @@ import android.util.Log
 import android.view.Surface
 import androidx.camera.core.SurfaceRequest
 import androidx.core.graphics.createBitmap
+import com.rajdipdhar.frontlit.face.FaceFilter
 import com.rajdipdhar.frontlit.film.FilmLook
 import com.rajdipdhar.frontlit.film.FilmLooks
 import com.rajdipdhar.frontlit.video.ClipEncoder
@@ -29,13 +31,15 @@ data class Viewfinder(val left: Float, val top: Float, val width: Float, val hei
  * frames to a [ClipEncoder]. Everything GL happens on one thread; public methods can be called from
  * any thread.
  */
-class PreviewPipeline {
+class PreviewPipeline(private val context: Context) {
     private val thread = HandlerThread("frontlit-gl", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
 
     private var egl: Egl? = null
     private lateinit var renderer: FilmRenderer
     private lateinit var copy: Program
+    private val faceStage = FaceStage(context)
+    private val portraitStage = PortraitStage(context)
     private var window: Egl.Window? = null
     private var windowWidth = 0
     private var windowHeight = 0
@@ -61,6 +65,15 @@ class PreviewPipeline {
     private var recording: Recording? = null
 
     @Volatile private var development = Development(FilmLooks.original)
+    @Volatile private var filter: FaceFilter? = null
+    @Volatile private var portrait: Float? = null
+
+    /** Clockwise quarter turns from upright to how the phone is held; faces are only found the right way up. */
+    @Volatile var heldTurns = 0
+
+    /** Seconds on the clock that moving filters follow, so a photo catches them where the viewfinder shows them. */
+    val filterTime: Float get() = faceStage.time
+
     @Volatile private var viewfinder: Viewfinder? = null
 
     /** How the screen is turned; the camera describes its frames relative to this. */
@@ -88,6 +101,11 @@ class PreviewPipeline {
     /** All looks applied to the current view, side by side in [FilmLooks.all] order. */
     val swatches: StateFlow<Bitmap?> = _swatches.asStateFlow()
 
+    private val _searching = MutableStateFlow(false)
+
+    /** True when a face filter or portrait is on but there is nobody in view. */
+    val searching: StateFlow<Boolean> = _searching.asStateFlow()
+
     /** Called if the GPU cannot run the pipeline at all. */
     @Volatile var onFatal: ((Throwable) -> Unit)? = null
 
@@ -111,6 +129,15 @@ class PreviewPipeline {
         if (value == development) return
         development = value
         redraw()
+    }
+
+    /** How strongly to blur the background, 0..1, or null to leave it alone. */
+    fun setPortrait(strength: Float?) {
+        portrait = strength
+    }
+
+    fun setFilter(value: FaceFilter?) {
+        filter = value
     }
 
     fun setViewfinder(value: Viewfinder) {
@@ -173,6 +200,8 @@ class PreviewPipeline {
         feed?.texture?.setOnFrameAvailableListener(null)
         feed = null
         frameCount = 0
+        faceStage.forget()
+        portraitStage.forget()
     }
 
     private fun onFrame(source: Feed) {
@@ -182,8 +211,18 @@ class PreviewPipeline {
             source.texture.updateTexImage()
             val info = source.info ?: return
             source.texture.getTransformMatrix(textureMatrix)
-            copyUpright(source, info)
-            val now = source.texture.timestamp
+            val captured = source.texture.timestamp
+            val active = filter
+            // A filter needs to know where the face was, so its picture is shown one frame later.
+            val now = if (active == null) {
+                faceStage.rest()
+                take(source, info, frameFor(source, info, withDepth = false), captured)
+            } else {
+                val raw = faceStage.next(source, info)
+                val taken = take(source, info, raw, captured)
+                faceStage.compose(raw, taken, active, frameFor(source, info, withDepth = true), heldTurns)
+            }
+            _searching.value = faceStage.isSearching || portraitStage.isSearching
             // The first frames of a new session are often still settling, so they are not announced.
             if (++frameCount == WARM_UP_FRAMES) _liveFeed.value++
             recording?.let { record(it, now) }
@@ -196,17 +235,36 @@ class PreviewPipeline {
         }
     }
 
-    private fun copyUpright(source: Feed, info: SurfaceRequest.TransformationInfo) {
+    /** Puts the camera's frame, or in portrait the finished one before it, into [into]. Returns its time. */
+    private fun take(source: Feed, info: SurfaceRequest.TransformationInfo, into: Target, captured: Long): Long {
+        val strength = portrait
+        if (strength == null) {
+            portraitStage.rest()
+            copyUpright(source, info, into)
+            return captured
+        }
+        copyUpright(source, info, portraitStage.next(into.width, into.height))
+        return portraitStage.compose(captured, strength, into, heldTurns)
+    }
+
+    private fun FaceStage.next(source: Feed, info: SurfaceRequest.TransformationInfo): Target {
+        val sideways = info.rotationDegrees % 180 != 0
+        return next(if (sideways) source.height else source.width, if (sideways) source.width else source.height)
+    }
+
+    /** The picture everything downstream uses, at the size of the upright camera frame. */
+    private fun frameFor(source: Feed, info: SurfaceRequest.TransformationInfo, withDepth: Boolean): Target {
         val sideways = info.rotationDegrees % 180 != 0
         val w = if (sideways) source.height else source.width
         val h = if (sideways) source.width else source.height
-        if (frame?.width != w || frame?.height != h) {
-            frame?.release()
-            frame = Target(w, h)
-        }
         frameAspect = w / h.toFloat()
         isLandscape = w > h
+        frame?.takeIf { it.width == w && it.height == h && it.hasDepth == withDepth }?.let { return it }
+        frame?.release()
+        return Target(w, h, hasDepth = withDepth).also { frame = it }
+    }
 
+    private fun copyUpright(source: Feed, info: SurfaceRequest.TransformationInfo, into: Target) {
         val turn = FloatArray(16)
         Matrix.setIdentityM(turn, 0)
         Matrix.translateM(turn, 0, 0.5f, 0.5f, 0f)
@@ -221,7 +279,7 @@ class PreviewPipeline {
         val matrix = FloatArray(16)
         Matrix.multiplyMM(matrix, 0, textureMatrix, 0, turn, 0)
 
-        frame!!.bind()
+        into.bind()
         copy.use().apply {
             texture("source", 0, source.textureId, GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
             set("matrix", matrix)
@@ -353,7 +411,7 @@ class PreviewPipeline {
         ).matrix()
         looks.forEachIndexed { i, look ->
             GLES30.glViewport(i * SWATCH_WIDTH, 0, SWATCH_WIDTH, SWATCH_HEIGHT)
-            renderer.draw(picture.texture, Development(look, withGrain = false), crop, aspect)
+            renderer.draw(picture.texture, Development(look, grain = 0f), crop, aspect)
         }
         GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, swatchBuffer)
         GLES30.glReadPixels(0, 0, width, SWATCH_HEIGHT, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, 0)
@@ -370,6 +428,8 @@ class PreviewPipeline {
             closeFeed()
             frame?.release()
             swatchTarget?.release()
+            faceStage.release()
+            portraitStage.release()
             if (egl != null) {
                 renderer.release()
                 copy.release()

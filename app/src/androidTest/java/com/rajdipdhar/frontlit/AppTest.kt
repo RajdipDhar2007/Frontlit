@@ -87,6 +87,16 @@ class AppTest {
         }
     }
 
+    @Test fun aSeriesWithAFaceFilterIsSaved() {
+        launch(Settings(plan = ShotPlan(3, 1, 0), filterId = "puppy", lookId = "honey"))
+        press("Looks and face filters")
+        press("Close looks")
+        SystemClock.sleep(1_500)
+        press("Start photo series")
+        assertEquals(3, waitForShots(3, 25_000).size)
+        assertNotNull("still running", device.wait(Until.findObject(By.desc("Start photo series")), 5_000))
+    }
+
     @Test fun aSeriesTakesExactlyTheAskedPhotosOnTheBeat() {
         launch(Settings(plan = ShotPlan(4, 2, 2), lookId = "matinee", shape = Shape.Square))
         press("Start photo series")
@@ -106,6 +116,33 @@ class AppTest {
         val (w, h) = size(shots[0])
         assertEquals(9 / 16f, w / h.toFloat(), 0.01f)
         assertNotNull("controls return after the flash", device.wait(Until.findObject(By.desc("Settings")), 5_000))
+    }
+
+    @Test fun portraitPhotosAreSavedAndTheModeSwitchesBothWays() {
+        launch(Settings(blur = 0.8f))
+        fun choose(mode: String) = device.wait(Until.findObject(By.text(mode)), 5_000).click()
+        choose("Portrait")
+        SystemClock.sleep(1_500)
+        press("Take photo")
+        assertEquals(1, waitForShots(1, 20_000).size)
+        choose("Slow motion")
+        assertNotNull(device.wait(Until.findObject(By.desc("Record slow motion")), 5_000))
+        SystemClock.sleep(1_500)
+        choose("Portrait")
+        SystemClock.sleep(2_500)
+        press("Take photo")
+        assertEquals(2, waitForShots(2, 20_000).size)
+    }
+
+    @Test fun aFlashSeriesKeepsItsBeat() {
+        launch(Settings(plan = ShotPlan(4, 3, 1), flash = FlashMode.On))
+        press("Start photo series")
+        val shots = waitForShots(4, 40_000).sortedBy { it.takenAt }
+        assertEquals(4, shots.size)
+        // Some phones only keep whole seconds, so look at the series as a whole.
+        val total = shots.last().takenAt - shots.first().takenAt
+        println("CLIP beat $total")
+        assertTrue("$total", total in 8_900..10_100)
     }
 
     @Test fun stoppingASeriesKeepsWhatWasTaken() {

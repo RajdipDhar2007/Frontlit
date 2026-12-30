@@ -3,7 +3,9 @@ package com.rajdipdhar.frontlit
 import android.view.Surface
 import com.rajdipdhar.frontlit.camera.AmbientLight
 import com.rajdipdhar.frontlit.camera.CameraEngine
+import com.rajdipdhar.frontlit.gl.Noise
 import com.rajdipdhar.frontlit.gl.PhotoDeveloper
+import com.rajdipdhar.frontlit.portrait.MatteMaker
 import com.rajdipdhar.frontlit.ui.ScreenLayout
 import com.rajdipdhar.frontlit.video.ClipJob
 import com.rajdipdhar.frontlit.video.FrameResampler
@@ -128,6 +130,74 @@ class LogicTest {
             val shape = minOf(v.width, v.height) / maxOf(v.width, v.height)
             assertEquals(at, ratio, shape, 0.01f)
             if (l.sideBySide) assertTrue(at, v.right <= l.controls.left) else if (ratio >= 0.7f) assertTrue(at, v.bottom <= l.controls.top)
+        }
+    }
+
+    @Test fun dimLightMayUseLongerExposures() {
+        assertEquals(15 to 30, CameraEngine.flexibleFrameRate(listOf(15 to 15, 15 to 30, 7 to 30, 30 to 30, 24 to 30)))
+        assertEquals(10 to 30, CameraEngine.flexibleFrameRate(listOf(5 to 30, 10 to 30, 30 to 30)))
+        assertNull(CameraEngine.flexibleFrameRate(listOf(30 to 30, 15 to 15)))
+    }
+
+    @Test fun noiseIsOnlyBelievedWhenTheCameraWasStraining() {
+        val random = java.util.Random(3)
+        fun noise(sigma: Double) = Noise.measure(List(6) {
+            IntArray(Noise.PATCH * Noise.PATCH) {
+                fun part() = (128 + random.nextGaussian() * sigma).toInt().coerceIn(0, 255)
+                part() shl 16 or (part() shl 8) or part()
+            }
+        })
+        assertEquals(1f, noise(20.0).at(3200).severity, 0f)
+        assertEquals(1f, noise(20.0).at(0).severity, 0.01f)
+        assertEquals(0f, noise(20.0).at(100).severity, 0f)
+        assertEquals(0f, noise(0.7).at(3200).severity, 0f)
+    }
+
+    @Test fun nightModeKnowsADarkRoomByItsExposure() {
+        val light = AmbientLight()
+        light.updateAtNight(100_000_000)
+        assertTrue(light.isDark)
+        light.updateAtNight(38_000_000)
+        assertTrue(light.isDark)
+        light.updateAtNight(16_000_000)
+        assertFalse(light.isDark)
+        light.updateAtNight(38_000_000)
+        assertFalse(light.isDark)
+    }
+
+    /** A rough outline two points off from where the colour changes snaps to the change. */
+    @Test fun theMatteFollowsColourEdges() {
+        val w = 60
+        val h = 40
+        val colors = IntArray(w * h) { if (it % w < 30) 0x201810 else 0xC03030 }
+        val rough = FloatArray(w * h) { if (it % w < 32) 1f else 0f }
+        val matte = MatteMaker(w, h, 6).make(colors, rough)
+        fun at(x: Int): Float {
+            val i = 20 * w + x
+            val c = colors[i]
+            val part = listOf(16, 8, 0).map { (c shr it and 255) / 255f }
+            return part.indices.sumOf { (matte.weights[i * 4 + it] * part[it]).toDouble() }.toFloat() + matte.weights[i * 4 + 3]
+        }
+        assertTrue(matte.hasPerson)
+        // The colours only change after 29; the rough outline said 31.
+        assertTrue("${at(29)} ${at(30)}", at(29) > 0.7f && at(30) < 0.5f && at(29) - at(30) > 0.3f)
+        assertEquals(1f, at(5), 0.02f)
+        assertEquals(0f, at(55), 0.02f)
+        assertFalse(MatteMaker(w, h, 6).make(colors, FloatArray(w * h)).hasPerson)
+    }
+
+    /** A pattern behind someone in the colour of their shirt stays part of the background. */
+    @Test fun theMatteIgnoresMatchingColoursFurtherAway() {
+        val w = 80
+        val h = 40
+        val colors = IntArray(w * h) { if (it % w < 30 || it % w in 38..40 || it % w in 46..48) 0xE08080 else 0x902030 }
+        val matte = MatteMaker(w, h, 8).make(colors, FloatArray(w * h) { if (it % w < 30) 1f else 0f })
+        for (x in 38..48) {
+            val i = 20 * w + x
+            val c = colors[i]
+            var v = matte.weights[i * 4 + 3]
+            for ((k, shift) in listOf(16, 8, 0).withIndex()) v += matte.weights[i * 4 + k] * (c shr shift and 255) / 255f
+            assertTrue("$x: $v", v < 0.15f)
         }
     }
 }

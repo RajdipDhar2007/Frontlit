@@ -3,9 +3,10 @@ package com.rajdipdhar.frontlit.gl
 import android.opengl.GLES30
 import android.opengl.Matrix
 import com.rajdipdhar.frontlit.film.FilmLook
+import kotlin.math.pow
 
 /** A look plus how strongly to apply it. */
-data class Development(val look: FilmLook, val amount: Float = 1f, val withGrain: Boolean = true) {
+data class Development(val look: FilmLook, val amount: Float = 1f, val grain: Float = 1f, val stops: Float = 0f) {
     val isPlain: Boolean get() = look.isIdentity || amount <= 0f
 }
 
@@ -105,7 +106,8 @@ class FilmRenderer {
             set("region", region.left, region.top, region.width, region.height)
             set("aspect", aspect)
             set("amount", if (development.isPlain) 0f else development.amount)
-            set("grain", if (development.withGrain) look.grain else 0f)
+            set("gain", 2f.pow(development.stops))
+            set("grain", look.grain * development.grain)
             set("halation", if (glowA == null) 0f else look.halation)
             set("bloom", if (glowA == null) 0f else look.bloom)
             set("vignette", look.vignette)

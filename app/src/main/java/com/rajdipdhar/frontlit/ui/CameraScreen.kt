@@ -113,7 +113,7 @@ fun CameraScreen(model: CameraViewModel, settings: Settings, onOpenGallery: () -
 
     var looksOpen by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
-    var exposure by remember(mode) { mutableIntStateOf(0) }
+    var exposure by remember(mode.takesPhotos) { mutableIntStateOf(0) }
     var metered by remember { mutableStateOf<Metered?>(null) }
     val busy = run != RunState.Idle || recordingSince != null
 

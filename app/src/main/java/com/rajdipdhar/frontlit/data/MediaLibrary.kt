@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
@@ -49,8 +50,12 @@ class MediaLibrary(context: Context) {
         }
         val uri = resolver.insert(collection, values) ?: throw IOException("The gallery refused a new file")
         try {
-            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out, 1 shl 16) } }
-                ?: throw IOException("The new gallery file could not be opened")
+            resolver.openFileDescriptor(uri, "w")?.use { opened ->
+                val out = FileOutputStream(opened.fileDescriptor)
+                file.inputStream().use { it.copyTo(out, 1 shl 16) }
+                // The original is deleted next, so this copy has to be safe even if the battery dies now.
+                opened.fileDescriptor.sync()
+            } ?: throw IOException("The new gallery file could not be opened")
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {
             // Never leave a half-written file behind.

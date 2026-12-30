@@ -25,6 +25,8 @@ import com.rajdipdhar.frontlit.data.FlashMode
 import com.rajdipdhar.frontlit.data.Settings
 import com.rajdipdhar.frontlit.data.Shape
 import com.rajdipdhar.frontlit.data.Shot
+import com.rajdipdhar.frontlit.face.FaceFilter
+import com.rajdipdhar.frontlit.face.FaceFilters
 import com.rajdipdhar.frontlit.film.FilmLook
 import com.rajdipdhar.frontlit.film.FilmLooks
 import com.rajdipdhar.frontlit.gl.Development
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -62,7 +65,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private val frontlit = app as FrontlitApp
     private val library = frontlit.library
     private val sounds = Sounds(app)
-    val pipeline = PreviewPipeline()
+    val pipeline = PreviewPipeline(app)
     val light = ScreenLight()
     val engine = CameraEngine(app, pipeline, light)
 
@@ -120,7 +123,10 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _settings.value = frontlit.settings.settings.first()
             applyLook()
+            // The camera may have been opened before the saved plan was known.
+            if (needsQuickPhotos() && active && _mode.value.takesPhotos) openCamera(displayRotation)
         }
+        viewModelScope.launch { engine.status.map { it.addedStops }.distinctUntilChanged().collect { applyLook() } }
         saveSettingsAsTheyChange()
     }
 
@@ -129,11 +135,16 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         settings.filterNotNull().debounce(400).collect { frontlit.settings.save(it) }
     }
 
+    /** The phone's own night mode takes a few seconds for each photo, too slow for a fast series. */
+    private fun needsQuickPhotos(): Boolean = current().plan.let { it.isSeries && it.gapSeconds < 3 }
+
     fun change(edit: (Settings) -> Settings) {
+        val wasQuick = needsQuickPhotos()
         _settings.update { it?.let(edit) }
         sounds.enabled = _settings.value?.sounds ?: true
         applyLook()
         updateRestingLight()
+        if (needsQuickPhotos() != wasQuick && active && _mode.value.takesPhotos) openCamera(displayRotation)
     }
 
     private fun current(): Settings = _settings.value ?: Settings()
@@ -142,13 +153,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val s = current()
         sounds.enabled = s.sounds
         pipeline.setDevelopment(
-            Development(FilmLooks.byId(s.lookId), if (comparing.value) 0f else s.lookAmount),
+            Development(FilmLooks.byId(s.lookId), if (comparing.value) 0f else s.lookAmount, stops = engine.status.value.addedStops),
         )
+        pipeline.setPortrait(if (_mode.value == CaptureMode.Portrait && !comparing.value) s.blur else null)
+        pipeline.setFilter(if (comparing.value) null else FaceFilters.byId(s.filterId))
     }
 
     fun chooseLook(look: FilmLook) = change {
         if (it.lookId == look.id) it else it.copy(lookId = look.id, lookAmount = 1f)
     }
+
+    fun chooseFilter(filter: FaceFilter?) = change { it.copy(filterId = filter?.id) }
 
     fun compare(on: Boolean) {
         comparing.value = on
@@ -172,19 +187,27 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openCamera(displayRotation: Int, force: Boolean = false) {
         this.displayRotation = displayRotation
-        viewModelScope.launch { engine.bind(_mode.value, displayRotation, force) }
+        turnFilter()
+        viewModelScope.launch { engine.bind(_mode.value, displayRotation, needsQuickPhotos(), force) }
     }
 
     fun setHeldRotation(rotation: Int) {
         _heldRotation.value = rotation
+        turnFilter()
+    }
+
+    private fun turnFilter() {
+        pipeline.heldTurns = (_heldRotation.value - displayRotation + 4) % 4
     }
 
     fun setMode(mode: CaptureMode) {
         if (_mode.value == mode || isBusy()) return
-        _staleFeed.value = pipeline.liveFeed.value
+        // Portrait uses the camera exactly as it is, so the picture never goes away.
+        if (_mode.value.takesPhotos != mode.takesPhotos) _staleFeed.value = pipeline.liveFeed.value
         _mode.value = mode
+        applyLook()
         updateRestingLight()
-        viewModelScope.launch { engine.bind(mode, displayRotation) }
+        viewModelScope.launch { engine.bind(mode, displayRotation, needsQuickPhotos()) }
     }
 
     /** A stopped series still counts until its last photo is in, so a new one cannot overlap it. */
@@ -208,12 +231,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         light.rest(if (steady) LightPhase.Glow else LightPhase.Off)
     }
 
+    private val _holdStill = MutableStateFlow(false)
+
+    /** True while several photos are being taken for one, which only works if nobody moves. */
+    val holdStill: StateFlow<Boolean> = _holdStill.asStateFlow()
+
     // Shutter
 
     fun pressShutter() {
         if (_settings.value == null || !active) return
         when (_mode.value) {
-            CaptureMode.Photo -> if (isShooting()) runJob?.cancel() else startPhotos()
+            CaptureMode.Photo, CaptureMode.Portrait -> if (isShooting()) runJob?.cancel() else startPhotos()
             CaptureMode.SlowMotion -> if (isRecording()) requestStopRecording() else startRecording()
         }
     }
@@ -224,7 +252,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val plan = settings.plan
         runJob = viewModelScope.launch {
             val lit = wantsLight()
-            val keepLit = plan.isSeries && plan.gapSeconds <= 2
+            val keepLit = plan.isSeries && plan.gapSeconds <= 3
             var taken = 0
             val runner = ShotRunner(
                 now = SystemClock::elapsedRealtime,
@@ -258,8 +286,16 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     /** Takes one photo and hands it over for saving. Releases its slot in every case. */
     private suspend fun shoot(index: Int, settings: Settings, lit: Boolean): Boolean {
         val takenAt = System.currentTimeMillis()
+        val filterTime = pipeline.filterTime
         val raw = try {
-            engine.takePhoto(lit, _heldRotation.value)
+            // A series has to be ready again in time for its next photo.
+            val spare = when {
+                !settings.plan.isSeries -> if (lit) STEADY_LIT_MS else STEADY_MS
+                // Merging takes longer to save, so a phone that has fallen behind goes back to single photos.
+                _saving.value > 0 -> 0L
+                else -> settings.plan.gapSeconds * 1000L - 1_000L
+            }
+            engine.takeSteadyPhoto(lit, _heldRotation.value, minOf(spare, STEADY_MS)) { _holdStill.value = true }
         } catch (e: ImageCaptureException) {
             slots.release()
             Log.e(TAG, "Capture failed", e)
@@ -270,22 +306,27 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             Log.e(TAG, "Capture failed", e)
             return false
         } finally {
+            _holdStill.value = false
             // Normally done already; a camera that closed mid-photo must not leave the screen lit.
             if (lit) light.flash.clear()
         }
         sounds.shutter()
         _shutterCount.value++
-        save(raw, settings, takenAt, index)
+        save(raw, settings, takenAt, index, filterTime)
         return true
     }
 
-    private fun save(raw: RawPhoto, settings: Settings, takenAt: Long, index: Int) {
+    private fun save(raw: RawPhoto, settings: Settings, takenAt: Long, index: Int, filterTime: Float) {
         val recipe = PhotoRecipe(
             rotationDegrees = raw.rotationDegrees,
             mirror = settings.mirror,
             aspect = settings.shape.ratio,
-            development = Development(FilmLooks.byId(settings.lookId), settings.lookAmount),
+            development = Development(FilmLooks.byId(settings.lookId), settings.lookAmount, stops = engine.status.value.addedStops),
+            isFinished = raw.isFinished,
             seed = (takenAt and 0xFFFF).toInt(),
+            filter = FaceFilters.byId(settings.filterId),
+            filterTime = filterTime,
+            portrait = settings.blur.takeIf { _mode.value == CaptureMode.Portrait },
         )
         _saving.update { it + 1 }
         frontlit.scope.launch {
@@ -351,7 +392,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             sounds.recordStart()
             if (wantsLight()) light.rest(LightPhase.Glow)
             pipeline.startRecording(
-                encoder, Development(look, settings.lookAmount, withGrain = smooth), settings.mirror,
+                encoder, Development(look, settings.lookAmount, grain = if (smooth) 1f else 0f), settings.mirror,
                 onFailed = ::requestStopRecording,
             )
             _recordingSince.value = SystemClock.elapsedRealtime()
@@ -405,6 +446,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         private const val TAG = "CameraViewModel"
         private const val MAX_UNSAVED = 4
         private const val MIN_CLIP_MS = 700L
+        private const val STEADY_MS = 3_000L
+        private const val STEADY_LIT_MS = 3_800L
         const val MAX_CLIP_MS = 30_000L
     }
 }

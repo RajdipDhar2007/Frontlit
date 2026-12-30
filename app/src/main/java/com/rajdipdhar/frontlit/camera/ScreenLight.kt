@@ -37,6 +37,18 @@ class ScreenLight {
         }
     }
 
+    private var isHeld = false
+
+    /** Keeps the flash lit after its photo, for more photos in the same light, until [release]. */
+    fun hold() {
+        isHeld = true
+    }
+
+    fun release() {
+        isHeld = false
+        flash.clear()
+    }
+
     val flash = object : ImageCapture.ScreenFlash {
         override fun apply(expirationTimeMillis: Long, listener: ImageCapture.ScreenFlashListener) {
             val wasLit = _phase.value != LightPhase.Off
@@ -46,7 +58,7 @@ class ScreenLight {
         }
 
         override fun clear() {
-            _phase.value = resting
+            if (!isHeld) _phase.value = resting
         }
     }
 }

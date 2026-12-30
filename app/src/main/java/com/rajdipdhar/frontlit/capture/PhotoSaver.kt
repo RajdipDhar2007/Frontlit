@@ -24,7 +24,7 @@ class PhotoSaver(private val context: Context, private val developer: PhotoDevel
     suspend fun save(raw: RawPhoto, recipe: PhotoRecipe, takenAt: Long, index: Int): Uri {
         val file = withContext(Dispatchers.IO) { File.createTempFile("photo", ".jpg", context.cacheDir) }
         try {
-            val picture = developer.develop(raw.jpeg, recipe)
+            val picture = developer.develop(listOf(raw.jpeg) + raw.more, recipe)
             withContext(Dispatchers.IO) {
                 val written = file.outputStream().buffered().use { picture.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }
                 picture.recycle()

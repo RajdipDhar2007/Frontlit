@@ -31,6 +31,8 @@ class Program(vertex: String, fragment: String) {
     fun set(name: String, x: Float, y: Float) = GLES30.glUniform2f(at(name), x, y)
     fun set(name: String, x: Float, y: Float, z: Float, w: Float) = GLES30.glUniform4f(at(name), x, y, z, w)
     fun set(name: String, x: Int) = GLES30.glUniform1i(at(name), x)
+    fun set(name: String, x: Int, y: Int) = GLES30.glUniform2i(at(name), x, y)
+    fun setAll(name: String, fours: FloatArray) = GLES30.glUniform4fv(at(name), fours.size / 4, fours, 0)
     fun set(name: String, matrix: FloatArray) = GLES30.glUniformMatrix4fv(at(name), 1, false, matrix, 0)
 
     fun texture(name: String, unit: Int, texture: Int, target: Int = GLES30.GL_TEXTURE_2D) {
@@ -71,9 +73,10 @@ fun newCameraTexture(): Int = newTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
 fun deleteTexture(id: Int) = GLES30.glDeleteTextures(1, intArrayOf(id), 0)
 
 /** An off-screen picture that can be drawn into and then sampled. */
-class Target(val width: Int, val height: Int, internalFormat: Int = GLES30.GL_RGBA8) {
+class Target(val width: Int, val height: Int, internalFormat: Int = GLES30.GL_RGBA8, val hasDepth: Boolean = false) {
     val texture: Int = newTexture()
     private val framebuffer: Int
+    private val depth = IntArray(1)
 
     init {
         GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, internalFormat, width, height)
@@ -84,6 +87,12 @@ class Target(val width: Int, val height: Int, internalFormat: Int = GLES30.GL_RG
         GLES30.glFramebufferTexture2D(
             GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texture, 0,
         )
+        if (hasDepth) {
+            GLES30.glGenRenderbuffers(1, depth, 0)
+            GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, depth[0])
+            GLES30.glRenderbufferStorage(GLES30.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, width, height)
+            GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_RENDERBUFFER, depth[0])
+        }
         val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
@@ -99,6 +108,7 @@ class Target(val width: Int, val height: Int, internalFormat: Int = GLES30.GL_RG
 
     fun release() {
         GLES30.glDeleteFramebuffers(1, intArrayOf(framebuffer), 0)
+        if (hasDepth) GLES30.glDeleteRenderbuffers(1, depth, 0)
         deleteTexture(texture)
     }
 }
