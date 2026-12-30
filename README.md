@@ -179,7 +179,7 @@ flowchart LR
     F --> E[Video encoder]
     E --> M[Motion interpolation] --> G[(Gallery)]
     C -->|full-size JPEG| D[Portrait blur] --> Q[Face filters] --> P[Film shader,<br>tile by tile] --> G
-    G ~~~ S["&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
+    G ~~~ S["·&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;·"]
     classDef lamp fill:#FFCF87,stroke:#E5A344,color:#1B1710
     classDef dark fill:#252528,stroke:#6b665d,color:#F6F2EA
     classDef space fill:none,stroke:none,color:transparent
