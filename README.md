@@ -21,15 +21,17 @@ Frontlit takes them on the beat and lights your face with the screen before each
 
 </div>
 
-## See it
+<a name="see-it"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-see-still.webp"><img src="docs/art/title-see.webp" width="100%" alt="See it"></picture>
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/show-still.webp"><img src="docs/art/show.webp" width="100%" alt="A phone on a dark table plays real Frontlit screens. Its light flashes, and prints of Girl with a Pearl Earring in the app's film looks circle around it"></picture>
 
 <img src="docs/images/screens.jpg" width="100%" alt="Five screens: the viewfinder with a four-photo plan, the timer, the looks tray, the screen lit up around the face during a countdown, and slow motion recording">
 
 <div align="center"><sub>The viewfinder · the timer · the looks · the screen flash · slow motion</sub></div>
 
-<img src="docs/art/divider.svg" width="100%" alt="">
-
-## Four things it does that your camera app may not
+<a name="four-things-it-does-that-your-camera-app-may-not"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-four-still.webp"><img src="docs/art/title-four.webp" width="100%" alt="Four tricks: Four things it does that your camera app may not"></picture>
 
 <table>
 <tr>
@@ -78,9 +80,8 @@ When the camera cannot capture enough frames, Frontlit follows the movement betw
 </tr>
 </table>
 
-<img src="docs/art/divider.svg" width="100%" alt="">
-
-## Thirteen film looks
+<a name="thirteen-film-looks"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-looks-still.webp"><img src="docs/art/title-looks.webp" width="100%" alt="13 film looks: Thirteen film looks"></picture>
 
 <img src="docs/art/looks.svg" width="100%" alt="The same portrait in all thirteen looks, passing by on a strip of film">
 
@@ -99,7 +100,8 @@ These are built the way film behaves, not as a colour laid on top:
 <img src="docs/images/looks.jpg" width="100%" alt="The same portrait in Original, Honey, Daylight, Rosé, Slide, Matinee, Neon, Faded, Instant, Seventies, Silver, Noir and Platinum">
 </details>
 
-## Sixteen face filters
+<a name="sixteen-face-filters"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-faces-still.webp"><img src="docs/art/title-faces.webp" width="100%" alt="16 face filters: Sixteen face filters"></picture>
 
 <img src="docs/art/faces.svg" width="100%" alt="The same portrait trying on all sixteen face filters, from puppy ears and a flower crown to heart glasses and a crown">
 
@@ -107,9 +109,8 @@ They follow up to **three faces at once**, turn with your head in 3D, pass behin
 
 Tap the looks button, then **Face filters**. They work in photos, series and slow motion, with any film look on top. Faces are found on the phone itself: nothing is uploaded and nobody is identified.
 
-<img src="docs/art/divider.svg" width="100%" alt="">
-
-## The rest of the camera
+<a name="the-rest-of-the-camera"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-rest-still.webp"><img src="docs/art/title-rest.webp" width="100%" alt="The camera: The rest of the camera"></picture>
 
 <table>
 <tr>
@@ -141,7 +142,8 @@ Tap the looks button, then **Face filters**. They work in photos, series and slo
 > [!NOTE]
 > **No ads, no account, no internet access.** Frontlit does not ask Android for the internet permission, so it cannot send your photos anywhere. The [privacy policy](PRIVACY.md) is short.
 
-## Install
+<a name="install"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-install-still.webp"><img src="docs/art/title-install.webp" width="100%" alt="Install"></picture>
 
 1. On your phone, open the [latest release](https://github.com/RajdipDhar2007/Frontlit/releases/latest) and download the APK.
 2. Open the file. Android will ask you to allow installs from your browser the first time.
@@ -166,9 +168,8 @@ Needs Android 10 or newer and a selfie camera.
 
 </details>
 
-<img src="docs/art/divider.svg" width="100%" alt="">
-
-## How it works
+<a name="how-it-works"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-works-still.webp"><img src="docs/art/title-works.webp" width="100%" alt="How it works"></picture>
 
 Kotlin, Jetpack Compose and CameraX, with the picture itself handled by OpenGL ES 3. **The viewfinder and the saved photo go through the same shader, so what you see is what you get.**
 
@@ -208,7 +209,8 @@ Faces are tracked, and people told from background, by Google's [MediaPipe](http
 
 </details>
 
-## Build it yourself
+<a name="build-it-yourself"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-build-still.webp"><img src="docs/art/title-build.webp" width="100%" alt="Build it: Build it yourself"></picture>
 
 You need JDK 21 and the Android SDK.
 
@@ -229,7 +231,8 @@ The release build is unsigned unless there is a `keystore.properties` in the pro
 
 Found a bug, or have an idea for a look or a filter? [Open an issue](https://github.com/RajdipDhar2007/Frontlit/issues).
 
-## Licence and credits
+<a name="licence-and-credits"></a>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/title-credits-still.webp"><img src="docs/art/title-credits.webp" width="100%" alt="Credits: Licence and credits"></picture>
 
 [MIT](LICENSE) © 2026 [Rajdip Dhar](https://github.com/RajdipDhar2007).
 
@@ -238,3 +241,11 @@ Found a bug, or have an idea for a look or a filter? [Open an issue](https://git
 - **The sitter** is Vermeer's _Girl with a Pearl Earring_, which is in the public domain. The looks and face filters on this page are the app's own output. The Portrait and slow motion animations are illustrations.
 
 <a href="https://github.com/RajdipDhar2007/Frontlit"><img src="docs/art/footer.svg" width="100%" alt="Go find your light. If Frontlit found it for you, leave a star."></a>
+
+<div align="center">
+
+<a href="https://github.com/RajdipDhar2007/Frontlit/stargazers"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/art/foot-still.webp"><img src="docs/art/foot.webp" width="100%" alt="Flash a star: cream letters on a dark table, lit each time the star flashes"></picture></a>
+
+<sub>The films on this page are 3D scenes built and path traced in Blender for this README. The phone plays the app's real screens, and the prints around it are the app's own looks. Models and textures from <a href="https://polyhaven.com">Poly Haven</a> (CC0).</sub>
+
+</div>
